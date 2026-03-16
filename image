@@ -1,0 +1,153 @@
+import os
+import tkinter as tk
+from tkinter import messagebox
+from PIL import Image, ImageTk
+
+# Main window
+root = tk.Tk()
+root.title("Advanced Image Gallery")
+root.geometry("900x600")
+root.configure(bg="white")
+
+# Image folder
+folder_path = "images"
+image_files = [f for f in os.listdir(folder_path) if f.endswith((".png", ".jpg", ".jpeg"))]
+
+if not image_files:
+    messagebox.showerror("Error", "No images found in 'images' folder.")
+    root.destroy()
+
+index = 0
+zoom_level = 1.0
+slideshow_running = False
+
+# Image display label
+img_label = tk.Label(root, bg="white")
+img_label.pack(pady=20)
+
+# Function to load image
+def show_image():
+    global img_tk
+    img_path = os.path.join(folder_path, image_files[index])
+    img = Image.open(img_path)
+
+    width, height = img.size
+    img = img.resize((int(width * zoom_level), int(height * zoom_level)))
+
+    img_tk = ImageTk.PhotoImage(img)
+    img_label.config(image=img_tk)
+
+    highlight_thumbnail()
+
+# Next image
+def next_image():
+    global index
+    index = (index + 1) % len(image_files)
+    show_image()
+
+# Previous image
+def prev_image():
+    global index
+    index = (index - 1) % len(image_files)
+    show_image()
+
+# Zoom in
+def zoom_in():
+    global zoom_level
+    zoom_level += 0.1
+    show_image()
+
+# Zoom out
+def zoom_out():
+    global zoom_level
+    if zoom_level > 0.2:
+        zoom_level -= 0.1
+        show_image()
+
+# Delete image
+def delete_image():
+    global index
+    confirm = messagebox.askyesno("Delete", "Are you sure?")
+    if confirm:
+        img_path = os.path.join(folder_path, image_files[index])
+        os.remove(img_path)
+        image_files.pop(index)
+
+        if not image_files:
+            messagebox.showinfo("Info", "No images left.")
+            root.destroy()
+        else:
+            index = 0
+            refresh_thumbnails()
+            show_image()
+
+# Slideshow
+def start_slideshow():
+    global slideshow_running
+    slideshow_running = True
+    run_slideshow()
+
+def stop_slideshow():
+    global slideshow_running
+    slideshow_running = False
+
+def run_slideshow():
+    if slideshow_running:
+        next_image()
+        root.after(2000, run_slideshow)
+
+# Thumbnail frame
+thumb_frame = tk.Frame(root, bg="white")
+thumb_frame.pack(side="bottom", pady=10)
+
+thumbnail_labels = []
+
+def refresh_thumbnails():
+    global thumbnail_labels
+    for widget in thumb_frame.winfo_children():
+        widget.destroy()
+
+    thumbnail_labels = []
+
+    for i, file in enumerate(image_files):
+        img_path = os.path.join(folder_path, file)
+        img = Image.open(img_path)
+        img.thumbnail((80, 80))
+        thumb = ImageTk.PhotoImage(img)
+
+        lbl = tk.Label(thumb_frame, image=thumb, bd=2, relief="solid")
+        lbl.image = thumb
+        lbl.grid(row=0, column=i, padx=5)
+
+        lbl.bind("<Button-1>", lambda e, idx=i: select_image(idx))
+        thumbnail_labels.append(lbl)
+
+def select_image(i):
+    global index
+    index = i
+    show_image()
+
+def highlight_thumbnail():
+    for i, lbl in enumerate(thumbnail_labels):
+        if i == index:
+            lbl.config(bd=4, relief="ridge")
+        else:
+            lbl.config(bd=2, relief="solid")
+
+# Control buttons
+btn_frame = tk.Frame(root, bg="white")
+btn_frame.pack()
+
+tk.Button(btn_frame, text="<< Previous", command=prev_image).grid(row=0, column=0, padx=5)
+tk.Button(btn_frame, text="Next >>", command=next_image).grid(row=0, column=1, padx=5)
+tk.Button(btn_frame, text="Zoom In", command=zoom_in).grid(row=0, column=2, padx=5)
+tk.Button(btn_frame, text="Zoom Out", command=zoom_out).grid(row=0, column=3, padx=5)
+tk.Button(btn_frame, text="Delete", command=delete_image).grid(row=0, column=4, padx=5)
+tk.Button(btn_frame, text="Start Slideshow", command=start_slideshow).grid(row=0, column=5, padx=5)
+tk.Button(btn_frame, text="Stop Slideshow", command=stop_slideshow).grid(row=0, column=6, padx=5)
+
+# Initialize
+refresh_thumbnails()
+show_image()
+
+root.mainloop()
